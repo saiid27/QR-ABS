@@ -1,0 +1,17 @@
+# Root .gitignore
+.DS_Store
+.idea/
+*.iml
+.vscode/
+# Flutter
+.dart_tool/
+build/
+**/Flutter/ephemeral/
+**/flutter/ephemeral/
+android/.gradle/
+android/local.properties
+# Node
+backend/node_modules/
+backend/dist/
+backend/.env
+

@@ -1,0 +1,26 @@
+271:	                                          Navigator.of(context).push(
+272:	                                            MaterialPageRoute(
+273:	                                              builder: (_) => SignupScreen(lang: _lang),
+274:	                                            ),
+275:	                                          );
+276:	                                        },
+277:	                                        style: TextButton.styleFrom(
+278:	                                          foregroundColor: accent2,
+279:	                                        ),
+280:	                                        child: Text(
+281:	                                          isAr ? '????? ????' : 'Cr\ufffder un compte',
+282:	                                          style: const TextStyle(fontSize: 12),
+283:	                                        ),
+284:	                                      ),
+285:	                                    ],
+286:	                                  ),
+287:	                                  Text(
+288:	                                    isAr
+289:	                                        ? '?????? ??? ????????'
+290:	                                        : 'Compte en attente de validation',
+291:	                                    style: const TextStyle(
+292:	                                      color: Color(0xFF94A3B8),
+293:	                                      fontSize: 11,
+294:	                                    ),
+295:	                                    textAlign: TextAlign.center,
+296:	                                  ),
