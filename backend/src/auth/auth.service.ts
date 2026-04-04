@@ -82,10 +82,14 @@ export class AuthService {
     return { ok: true };
   }
 
-  async requestEmailOtp(email: string) {
+  async requestEmailOtp(email: string, purpose: 'login' | 'register' | 'reset' = 'login') {
     if (!email) return { ok: false, reason: 'email_required' as const };
     const user = await this.usersRepo.findOne({ where: { email } });
-    if (!user) return { ok: false, reason: 'not_found' as const };
+    if (purpose === 'register') {
+      if (user) return { ok: false, reason: 'email_exists' as const };
+    } else {
+      if (!user) return { ok: false, reason: 'not_found' as const };
+    }
 
     const code = Math.floor(100000 + Math.random() * 900000).toString();
     const expiresAt = new Date(Date.now() + 10 * 60 * 1000);

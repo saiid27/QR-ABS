@@ -10,6 +10,16 @@ export class AuthController {
 
   @Post('login')
   async login(@Body() body: LoginDto) {
+    if (body.otp) {
+      const otpResult = await this.authService.verifyEmailOtp(
+        body.email?.trim(),
+        body.otp?.trim(),
+      );
+      if (!otpResult.ok) return { ok: false, reason: 'otp_invalid' };
+    } else {
+      return { ok: false, reason: 'otp_required' };
+    }
+
     const result = await this.authService.validateLogin(
       body.email?.trim(),
       body.password,
@@ -24,6 +34,16 @@ export class AuthController {
 
   @Post('register')
   async register(@Body() body: RegisterDto) {
+    if (body.otp) {
+      const otpResult = await this.authService.verifyEmailOtp(
+        body.email?.trim(),
+        body.otp?.trim(),
+      );
+      if (!otpResult.ok) return { ok: false, reason: 'otp_invalid' };
+    } else {
+      return { ok: false, reason: 'otp_required' };
+    }
+
     const result = await this.authService.register({
       fullName: body.fullName?.trim(),
       email: body.email?.trim(),
@@ -55,9 +75,10 @@ export class AuthController {
   }
 
   @Post('request-otp')
-  async requestOtp(@Body() body: { email: string }) {
+  async requestOtp(@Body() body: { email: string; purpose?: 'login' | 'register' | 'reset' }) {
     const result = await this.authService.requestEmailOtp(
       body.email?.trim(),
+      body.purpose ?? 'login',
     );
     if (!result.ok) return { ok: false, reason: result.reason };
     return { ok: true };

@@ -1,4 +1,4 @@
-
+﻿
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
@@ -89,8 +89,11 @@ class _LoginScreenState extends State<LoginScreen>
   AppLang _lang = AppLang.fr;
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
+  final _otpController = TextEditingController();
   bool _loading = false;
+  bool _otpLoading = false;
   String? _error;
+  String? _otpInfo;
   bool _obscurePassword = true;
   late final AnimationController _marqueeCtrl;
   late final AnimationController _blinkCtrl;
@@ -117,6 +120,7 @@ class _LoginScreenState extends State<LoginScreen>
   void dispose() {
     _emailController.dispose();
     _passwordController.dispose();
+    _otpController.dispose();
     _marqueeCtrl.dispose();
     _blinkCtrl.dispose();
     _shimmerCtrl.dispose();
@@ -392,7 +396,55 @@ class _LoginScreenState extends State<LoginScreen>
                                 ),
                                 controller: _passwordController,
                               ),
-                              const SizedBox(height: 14),
+                              const SizedBox(height: 16),
+                              LineInput(
+                                hint: tr(_lang,
+                                    fr: 'Code de vÃ©rification',
+                                    ar: '\u0631\u0645\u0632 \u0627\u0644\u062a\u062d\u0642\u0642',
+                                    en: 'Verification code'),
+                                icon: Icons.verified_outlined,
+                                accent: textLight,
+                                fillColor: field,
+                                controller: _otpController,
+                              ),
+                              const SizedBox(height: 10),
+                              Align(
+                                alignment: Alignment.centerRight,
+                                child: TextButton.icon(
+                                  onPressed: _otpLoading ? null : _requestOtp,
+                                  style: TextButton.styleFrom(
+                                    foregroundColor: textLight,
+                                  ),
+                                  icon: _otpLoading
+                                      ? const SizedBox(
+                                          width: 14,
+                                          height: 14,
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 2,
+                                            color: Colors.white,
+                                          ),
+                                        )
+                                      : const Icon(Icons.email_outlined),
+                                  label: Text(
+                                    tr(_lang,
+                                        fr: 'Envoyer le code',
+                                        ar: '\u0625\u0631\u0633\u0627\u0644 \u0627\u0644\u0631\u0645\u0632',
+                                        en: 'Send code'),
+                                  ),
+                                ),
+                              ),
+                              if (_otpInfo != null) ...[
+                                Text(
+                                  _otpInfo!,
+                                  style: const TextStyle(
+                                    color: Colors.greenAccent,
+                                    fontSize: 12,
+                                  ),
+                                  textAlign: TextAlign.center,
+                                ),
+                                const SizedBox(height: 6),
+                              ],
+                              const SizedBox(height: 8),
                               Align(
                                 alignment: Alignment.centerRight,
                                 child: TextButton(
@@ -550,9 +602,13 @@ class _LoginScreenState extends State<LoginScreen>
   Future<void> _doLogin() async {
     final email = _emailController.text.trim();
     final password = _passwordController.text;
-    if (email.isEmpty || password.isEmpty) {
+    final otp = _otpController.text.trim();
+    if (email.isEmpty || password.isEmpty || otp.isEmpty) {
       setState(() {
-        _error = 'Entrez email et mot de passe';
+        _error = tr(_lang,
+            fr: 'Entrez email, mot de passe et code',
+            ar: '\u0623\u062f\u062e\u0644 \u0627\u0644\u0628\u0631\u064a\u062f \u0648\u0643\u0644\u0645\u0629 \u0627\u0644\u0645\u0631\u0648\u0631 \u0648\u0627\u0644\u0631\u0645\u0632',
+            en: 'Enter email, password and code');
       });
       return;
     }
@@ -567,7 +623,7 @@ class _LoginScreenState extends State<LoginScreen>
       final res = await http.post(
         uri,
         headers: {'Content-Type': 'application/json'},
-        body: jsonEncode({'email': email, 'password': password}),
+        body: jsonEncode({'email': email, 'password': password, 'otp': otp}),
       );
       final data = jsonDecode(res.body) as Map<String, dynamic>;
 
@@ -606,14 +662,94 @@ class _LoginScreenState extends State<LoginScreen>
   String _mapReason(String reason) {
     switch (reason) {
       case 'pending':
-        return 'Compte en attente';
+        return tr(_lang,
+            fr: 'Compte en attente',
+            ar: '\u0627\u0644\u062d\u0633\u0627\u0628 \u0642\u064a\u062f \u0627\u0644\u0645\u0631\u0627\u062c\u0639\u0629',
+            en: 'Account pending');
       case 'rejected':
-        return 'Compte refus?';
+        return tr(_lang,
+            fr: 'Compte refusé',
+            ar: '\u0627\u0644\u062d\u0633\u0627\u0628 \u0645\u0631\u0641\u0648\u0636',
+            en: 'Account rejected');
+      case 'otp_required':
+        return tr(_lang,
+            fr: 'Code requis',
+            ar: '\u0627\u0644\u0631\u0645\u0632 \u0645\u0637\u0644\u0648\u0628',
+            en: 'Code required');
+      case 'otp_invalid':
+        return tr(_lang,
+            fr: 'Code invalide ou expiré',
+            ar: '\u0631\u0645\u0632 \u063a\u064a\u0631 \u0635\u0627\u0644\u062d \u0623\u0648 \u0645\u0646\u062a\u0647\u064a',
+            en: 'Invalid or expired code');
       case 'invalid':
-        return 'Identifiants invalides';
+        return tr(_lang,
+            fr: 'Identifiants invalides',
+            ar: '\u0628\u064a\u0627\u0646\u0627\u062a \u063a\u064a\u0631 \u0635\u062d\u064a\u062d\u0629',
+            en: 'Invalid credentials');
       case 'not_found':
       default:
-        return 'Utilisateur introuvable';
+        return tr(_lang,
+            fr: 'Utilisateur introuvable',
+            ar: '\u0627\u0644\u0645\u0633\u062a\u062e\u062f\u0645 \u063a\u064a\u0631 \u0645\u0648\u062c\u0648\u062f',
+            en: 'User not found');
+    }
+  }
+
+  Future<void> _requestOtp() async {
+    final email = _emailController.text.trim();
+    if (email.isEmpty) {
+      setState(() {
+        _otpInfo = tr(_lang,
+            fr: 'Entrez votre email',
+            ar: '\u0623\u062f\u062e\u0644 \u0627\u0644\u0628\u0631\u064a\u062f \u0623\u0648\u0644\u0627',
+            en: 'Enter your email');
+      });
+      return;
+    }
+
+    setState(() {
+      _otpLoading = true;
+      _otpInfo = null;
+    });
+
+    try {
+      final uri = Uri.parse('$apiBase/auth/request-otp');
+      final res = await http.post(
+        uri,
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode({'email': email, 'purpose': 'login'}),
+      );
+      final data = jsonDecode(res.body) as Map<String, dynamic>;
+      if (data['ok'] == true) {
+        setState(() {
+          _otpInfo = tr(_lang,
+              fr: 'Code envoyé par email',
+              ar: '\u062a\u0645 \u0625\u0631\u0633\u0627\u0644 \u0627\u0644\u0631\u0645\u0632 \u0628\u0627\u0644\u0628\u0631\u064a\u062f',
+              en: 'Code sent by email');
+        });
+      } else {
+        final reason = data['reason']?.toString() ?? 'error';
+        setState(() {
+          _otpInfo = reason == 'not_found'
+              ? tr(_lang,
+                  fr: 'Email introuvable',
+                  ar: '\u0627\u0644\u0628\u0631\u064a\u062f \u063a\u064a\u0631 \u0645\u0648\u062c\u0648\u062f',
+                  en: 'Email not found')
+              : tr(_lang,
+                  fr: 'Impossible d\'envoyer le code',
+                  ar: '\u062a\u0639\u0630\u0631 \u0625\u0631\u0633\u0627\u0644 \u0627\u0644\u0631\u0645\u0632',
+                  en: 'Failed to send code');
+        });
+      }
+    } catch (_) {
+      setState(() {
+        _otpInfo = tr(_lang,
+            fr: 'Impossible de se connecter',
+            ar: '\u062a\u0639\u0630\u0631 \u0627\u0644\u0627\u062a\u0635\u0627\u0644',
+            en: 'Connection failed');
+      });
+    } finally {
+      if (mounted) setState(() => _otpLoading = false);
     }
   }
 }
@@ -744,7 +880,7 @@ class _UserHomeState extends State<UserHome> {
                               const SizedBox(width: 10),
                               Expanded(
                                 child: Text(
-                                  item.message ?? 'Présence vérifiée',
+                                  item.message ?? 'PrÃ©sence vÃ©rifiÃ©e',
                                   style: const TextStyle(color: Colors.white),
                                 ),
                               ),
@@ -804,8 +940,8 @@ class _UserHomeState extends State<UserHome> {
                   '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}',
               verified: true,
               message: already
-                  ? ('Déjà enregistré')
-                  : ('Présence vérifiée'),
+                  ? ('DÃ©jÃ  enregistrÃ©')
+                  : ('PrÃ©sence vÃ©rifiÃ©e'),
             ),
           );
         });
@@ -890,7 +1026,7 @@ class _UserHomeState extends State<UserHome> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(tr(lang,
-            fr: 'Localisation envoyée',
+            fr: 'Localisation envoyÃ©e',
             ar: '\u062a\u0645 \u0625\u0631\u0633\u0627\u0644 \u0627\u0644\u0645\u0648\u0642\u0639',
             en: 'Location sent')),
       ),
@@ -902,7 +1038,7 @@ class _UserHomeState extends State<UserHome> {
       case 'pending':
         return 'Compte en attente';
       case 'rejected':
-        return 'Compte refusé';
+        return 'Compte refusÃ©';
       case 'invalid_qr':
         return 'QR invalide';
       case 'not_found':
@@ -1064,7 +1200,7 @@ class AdminDashboard extends StatelessWidget {
                       Expanded(
                         child: _AdminCard(
                           title: tr(lang,
-                              fr: 'Présences',
+                              fr: 'PrÃ©sences',
                               ar: '\u0627\u0644\u062d\u0636\u0648\u0631',
                               en: 'Attendance'),
                           subtitle: tr(lang, fr: 'Voir', ar: '\u0639\u0631\u0636', en: 'View'),
@@ -1151,7 +1287,7 @@ class AdminDashboard extends StatelessWidget {
                       Expanded(
                         child: _AdminCard(
                           title: tr(lang,
-                              fr: 'Temps réel',
+                              fr: 'Temps rÃ©el',
                               ar: '\u0641\u064a \u0627\u0644\u0648\u0642\u062a \u0627\u0644\u062d\u0642\u064a\u0642\u064a',
                               en: 'Realtime'),
                           subtitle: 'Visualiser',
@@ -1343,7 +1479,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
               Padding(
                 padding: const EdgeInsets.only(top: 8),
                 child: Text(
-                  'Mise à jour...',
+                  'Mise Ã  jour...',
                   style: TextStyle(color: const Color(0xFF11402E).withOpacity(0.6)),
                 ),
               ),
@@ -1486,7 +1622,7 @@ class _AdminAttendanceScreenState extends State<AdminAttendanceScreen> {
         foregroundColor: Colors.black,
         elevation: 0,
         title: Text(tr(lang,
-            fr: 'Liste des présences',
+            fr: 'Liste des prÃ©sences',
             ar: '\u0642\u0627\u0626\u0645\u0629 \u0627\u0644\u062d\u0636\u0648\u0631',
             en: 'Attendance list')),
       ),
@@ -1552,7 +1688,7 @@ class _AdminAttendanceScreenState extends State<AdminAttendanceScreen> {
                         final item = filtered[index];
                         final statusText = item.status == 'present'
                             ? tr(lang,
-                                fr: 'Présent',
+                                fr: 'PrÃ©sent',
                                 ar: '\u062d\u0627\u0636\u0631',
                                 en: 'Present')
                             : tr(lang,
@@ -1589,7 +1725,7 @@ class _AdminAttendanceScreenState extends State<AdminAttendanceScreen> {
                                     ),
                                     const SizedBox(height: 2),
                                     Text(
-                                      '${tr(lang, fr: 'Groupe', ar: '\u0627\u0644\u0645\u062c\u0645\u0648\u0639\u0629', en: 'Group')} ${item.group} • ${item.date.day.toString().padLeft(2, '0')}/${item.date.month.toString().padLeft(2, '0')}',
+                                      '${tr(lang, fr: 'Groupe', ar: '\u0627\u0644\u0645\u062c\u0645\u0648\u0639\u0629', en: 'Group')} ${item.group} â€¢ ${item.date.day.toString().padLeft(2, '0')}/${item.date.month.toString().padLeft(2, '0')}',
                                       style: const TextStyle(
                                         color: Colors.black54,
                                         fontSize: 12,
@@ -1701,9 +1837,9 @@ class AdminRealtimeScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final items = <_RealtimeItem>[
-      const _RealtimeItem(name: 'Ahmed Ben', status: 'Entré', time: '08:02'),
+      const _RealtimeItem(name: 'Ahmed Ben', status: 'EntrÃ©', time: '08:02'),
       const _RealtimeItem(name: 'Sara Ali', status: 'Absent', time: '08:10'),
-      const _RealtimeItem(name: 'Youssef Karim', status: 'Entré', time: '08:14'),
+      const _RealtimeItem(name: 'Youssef Karim', status: 'EntrÃ©', time: '08:14'),
     ];
     return Scaffold(
       backgroundColor: Colors.white,
@@ -1712,7 +1848,7 @@ class AdminRealtimeScreen extends StatelessWidget {
           onPressed: () => Navigator.of(context).maybePop(),
           icon: const Icon(Icons.arrow_back),
         ),
-        title: const Text('Visualisation en temps réel'),
+        title: const Text('Visualisation en temps rÃ©el'),
         backgroundColor: Colors.white,
         foregroundColor: Colors.black,
         elevation: 0,
@@ -1733,8 +1869,8 @@ class AdminRealtimeScreen extends StatelessWidget {
             child: Row(
               children: [
                 Icon(
-                  item.status == 'Entré' ? Icons.check_circle : Icons.cancel,
-                  color: item.status == 'Entré' ? Colors.green : Colors.red,
+                  item.status == 'EntrÃ©' ? Icons.check_circle : Icons.cancel,
+                  color: item.status == 'EntrÃ©' ? Colors.green : Colors.red,
                 ),
                 const SizedBox(width: 10),
                 Expanded(
@@ -1783,7 +1919,7 @@ class AdminStatsScreen extends StatelessWidget {
               children: [
                 Expanded(
                   child: _StatTile(
-                    title: 'Présents',
+                    title: 'PrÃ©sents',
                     value: '22',
                     color: const Color(0xFF22C55E),
                   ),
@@ -1803,7 +1939,7 @@ class AdminStatsScreen extends StatelessWidget {
               children: [
                 Expanded(
                   child: _StatTile(
-                    title: 'Taux de présence',
+                    title: 'Taux de prÃ©sence',
                     value: '84%',
                     color: const Color(0xFF0EA5E9),
                   ),
@@ -1914,7 +2050,7 @@ class AdminReportsScreen extends StatelessWidget {
                 Expanded(
                   flex: 2,
                   child: Text(
-                    'Présent',
+                    'PrÃ©sent',
                     textAlign: TextAlign.center,
                     style: TextStyle(fontWeight: FontWeight.w600),
                   ),
@@ -2270,7 +2406,7 @@ class _PendingList extends StatelessWidget {
         const SizedBox(height: 16),
         Text(
           tr(lang,
-              fr: 'Validés',
+              fr: 'ValidÃ©s',
               ar: '\u0645\u0642\u0628\u0648\u0644',
               en: 'Approved'),
           style: const TextStyle(color: Color(0xFF2A6F86), fontWeight: FontWeight.w700),
@@ -2286,7 +2422,7 @@ class _PendingList extends StatelessWidget {
         const SizedBox(height: 16),
         Text(
           tr(lang,
-              fr: 'Refusés',
+              fr: 'RefusÃ©s',
               ar: '\u0645\u0631\u0641\u0648\u0636',
               en: 'Rejected'),
           style: const TextStyle(color: Color(0xFF2A6F86), fontWeight: FontWeight.w700),
@@ -2382,7 +2518,7 @@ class _AccountTileState extends State<_AccountTile> {
                       ),
                       if (widget.item.phone.isNotEmpty || widget.item.job.isNotEmpty)
                         Text(
-                          '${widget.item.phone}${widget.item.phone.isNotEmpty && widget.item.job.isNotEmpty ? ' • ' : ''}${widget.item.job}',
+                          '${widget.item.phone}${widget.item.phone.isNotEmpty && widget.item.job.isNotEmpty ? ' â€¢ ' : ''}${widget.item.job}',
                           style: const TextStyle(color: Colors.black45, fontSize: 11),
                         ),
                     ],
@@ -2419,8 +2555,8 @@ class _AttendanceList extends StatelessWidget {
     return ListView(
       children: items.map((item) {
         final statusText = isAr
-            ? (item.status == 'present' ? 'حاضر' : 'حاضر?')
-            : (item.status == 'present' ? 'متأخر' : 'En retard');
+            ? (item.status == 'present' ? 'Ø­Ø§Ø¶Ø±' : 'Ø­Ø§Ø¶Ø±?')
+            : (item.status == 'present' ? 'Ù…ØªØ£Ø®Ø±' : 'En retard');
         return Container(
           margin: const EdgeInsets.only(bottom: 10),
           padding: const EdgeInsets.all(12),
@@ -2437,7 +2573,7 @@ class _AttendanceList extends StatelessWidget {
                 child: Text(item.name, style: const TextStyle(color: Colors.white)),
               ),
               Text(
-                '${item.time} � $statusText',
+                '${item.time} ï¿½ $statusText',
                 style: TextStyle(color: Colors.white.withOpacity(0.7), fontSize: 12),
               ),
             ],
@@ -2628,7 +2764,7 @@ class _AddAccountDialogState extends State<_AddAccountDialog> {
             ),
             const SizedBox(height: 12),
             LineInput(
-              hint: 'Téléphone',
+              hint: 'TÃ©lÃ©phone',
               icon: Icons.phone_outlined,
               accent: const Color(0xFF18C5C5),
               controller: _phoneController,
@@ -2713,3 +2849,4 @@ class _AddAccountDialogState extends State<_AddAccountDialog> {
     );
   }
 }
+

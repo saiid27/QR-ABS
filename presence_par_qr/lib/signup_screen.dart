@@ -1,4 +1,4 @@
-import 'dart:convert';
+﻿import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
@@ -23,8 +23,10 @@ class _SignupScreenState extends State<SignupScreen> {
   final _passwordController = TextEditingController();
   final _otpController = TextEditingController();
   bool _loading = false;
+  bool _otpLoading = false;
   String? _error;
   String? _success;
+  String? _otpInfo;
 
   @override
   void dispose() {
@@ -204,6 +206,43 @@ class _SignupScreenState extends State<SignupScreen> {
                             fillColor: field,
                             controller: _otpController,
                           ),
+                          const SizedBox(height: 8),
+                          Align(
+                            alignment: Alignment.centerRight,
+                            child: TextButton.icon(
+                              onPressed: _otpLoading ? null : () => _requestOtp(lang),
+                              style: TextButton.styleFrom(
+                                foregroundColor: textLight,
+                              ),
+                              icon: _otpLoading
+                                  ? const SizedBox(
+                                      width: 14,
+                                      height: 14,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                        color: Colors.white,
+                                      ),
+                                    )
+                                  : const Icon(Icons.email_outlined),
+                              label: Text(
+                                tr(lang,
+                                    fr: 'Envoyer le code',
+                                    ar: '\u0625\u0631\u0633\u0627\u0644 \u0627\u0644\u0631\u0645\u0632',
+                                    en: 'Send code'),
+                              ),
+                            ),
+                          ),
+                          if (_otpInfo != null) ...[
+                            Text(
+                              _otpInfo!,
+                              style: const TextStyle(
+                                color: Colors.greenAccent,
+                                fontSize: 12,
+                              ),
+                              textAlign: TextAlign.center,
+                            ),
+                            const SizedBox(height: 6),
+                          ],
                           const SizedBox(height: 16),
                           if (_error != null) ...[
                             Text(
@@ -284,10 +323,14 @@ class _SignupScreenState extends State<SignupScreen> {
     final phone = _phoneController.text.trim();
     final job = _jobController.text.trim();
     final password = _passwordController.text;
+    final otp = _otpController.text.trim();
 
-    if (name.isEmpty || email.isEmpty || password.isEmpty) {
+    if (name.isEmpty || email.isEmpty || password.isEmpty || otp.isEmpty) {
       setState(() {
-        _error = isAr ? '???? ?????? ????????' : 'Champs requis';
+        _error = tr(widget.lang,
+            fr: 'Champs requis (email, mot de passe, code)',
+            ar: '\u0627\u0644\u062d\u0642\u0648\u0644 \u0645\u0637\u0644\u0648\u0628\u0629',
+            en: 'Required fields (email, password, code)');
       });
       return;
     }
@@ -307,6 +350,7 @@ class _SignupScreenState extends State<SignupScreen> {
           'fullName': name,
           'email': email,
           'password': password,
+          'otp': otp,
           'phone': phone,
           'jobTitle': job,
         }),
@@ -316,22 +360,101 @@ class _SignupScreenState extends State<SignupScreen> {
         final reason = data['reason']?.toString() ?? 'error';
         setState(() {
           _error = reason == 'email_exists'
-              ? (isAr ? '?????? ?????? ??????' : 'Email d?j? utilis?')
-              : (isAr ? '??? ???' : 'Erreur');
+              ? tr(widget.lang,
+                  fr: 'Email déjà utilisé',
+                  ar: '\u0627\u0644\u0628\u0631\u064a\u062f \u0645\u0633\u062a\u062e\u062f\u0645 \u0645\u0646 \u0642\u0628\u0644',
+                  en: 'Email already used')
+              : reason == 'otp_required'
+                  ? tr(widget.lang,
+                      fr: 'Code requis',
+                      ar: '\u0627\u0644\u0631\u0645\u0632 \u0645\u0637\u0644\u0648\u0628',
+                      en: 'Code required')
+                  : reason == 'otp_invalid'
+                      ? tr(widget.lang,
+                          fr: 'Code invalide ou expiré',
+                          ar: '\u0631\u0645\u0632 \u063a\u064a\u0631 \u0635\u0627\u0644\u062d \u0623\u0648 \u0645\u0646\u062a\u0647\u064a',
+                          en: 'Invalid or expired code')
+                      : tr(widget.lang,
+                          fr: 'Erreur',
+                          ar: '\u062e\u0637\u0623',
+                          en: 'Error');
         });
         return;
       }
       setState(() {
-        _success = isAr
-            ? '?? ????? ?????? ??????? ?????? ???????'
-            : 'Demande envoy?e, en attente de validation';
+        _success = tr(widget.lang,
+            fr: 'Demande envoyée, en attente de validation',
+            ar: '\u062a\u0645 \u0625\u0631\u0633\u0627\u0644 \u0627\u0644\u0637\u0644\u0628 \u0648\u0647\u0648 \u0642\u064a\u062f \u0627\u0644\u0645\u0631\u0627\u062c\u0639\u0629',
+            en: 'Request sent, pending approval');
       });
     } catch (_) {
       setState(() {
-        _error = isAr ? '???? ??????? ???????' : 'Impossible de se connecter';
+        _error = tr(widget.lang,
+            fr: 'Impossible de se connecter',
+            ar: '\u062a\u0639\u0630\u0631 \u0627\u0644\u0627\u062a\u0635\u0627\u0644',
+            en: 'Connection failed');
       });
     } finally {
       setState(() => _loading = false);
     }
   }
+
+  Future<void> _requestOtp(AppLang lang) async {
+    final email = _emailController.text.trim();
+    if (email.isEmpty) {
+      setState(() {
+        _otpInfo = tr(lang,
+            fr: 'Entrez votre email',
+            ar: '\u0623\u062f\u062e\u0644 \u0627\u0644\u0628\u0631\u064a\u062f \u0623\u0648\u0644\u0627',
+            en: 'Enter your email');
+      });
+      return;
+    }
+
+    setState(() {
+      _otpLoading = true;
+      _otpInfo = null;
+    });
+
+    try {
+      final uri = Uri.parse('$apiBase/auth/request-otp');
+      final res = await http.post(
+        uri,
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode({'email': email, 'purpose': 'register'}),
+      );
+      final data = jsonDecode(res.body) as Map<String, dynamic>;
+      if (data['ok'] == true) {
+        setState(() {
+          _otpInfo = tr(lang,
+              fr: 'Code envoyé par email',
+              ar: '\u062a\u0645 \u0625\u0631\u0633\u0627\u0644 \u0627\u0644\u0631\u0645\u0632 \u0628\u0627\u0644\u0628\u0631\u064a\u062f',
+              en: 'Code sent by email');
+        });
+      } else {
+        final reason = data['reason']?.toString() ?? 'error';
+        setState(() {
+          _otpInfo = reason == 'email_exists'
+              ? tr(lang,
+                  fr: 'Email déjà utilisé',
+                  ar: '\u0627\u0644\u0628\u0631\u064a\u062f \u0645\u0633\u062a\u062e\u062f\u0645 \u0645\u0646 \u0642\u0628\u0644',
+                  en: 'Email already used')
+              : tr(lang,
+                  fr: 'Impossible d\'envoyer le code',
+                  ar: '\u062a\u0639\u0630\u0631 \u0625\u0631\u0633\u0627\u0644 \u0627\u0644\u0631\u0645\u0632',
+                  en: 'Failed to send code');
+        });
+      }
+    } catch (_) {
+      setState(() {
+        _otpInfo = tr(lang,
+            fr: 'Impossible de se connecter',
+            ar: '\u062a\u0639\u0630\u0631 \u0627\u0644\u0627\u062a\u0635\u0627\u0644',
+            en: 'Connection failed');
+      });
+    } finally {
+      setState(() => _otpLoading = false);
+    }
+  }
 }
+
